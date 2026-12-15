@@ -84,6 +84,31 @@ public static partial class BatchScript
         return false;
     }
 
+    public const string SelfElevationMessage =
+        "This script restarts itself as administrator. The app only sees the first part, which ends at once, " +
+        "so the restarted part runs untracked and its \"pause\" is not added. Remove that block and switch on " +
+        "\"Run as administrator\" in the file settings instead.";
+
+    /// <summary>
+    /// True when the script relaunches itself elevated, e.g.
+    /// <c>powershell Start-Process -Verb RunAs -FilePath '%0'</c> or <c>runas ... %0</c>.
+    /// Comment lines are ignored.
+    /// </summary>
+    public static bool RestartsItselfElevated(string text)
+    {
+        foreach (var rawLine in NormalizeLineEndings(text).Split("\r\n"))
+        {
+            var line = rawLine.Trim().TrimStart('@').Trim();
+            if (line.Length == 0 || line.StartsWith("::") || RemLine().IsMatch(line)) continue;
+            if (SelfElevation().IsMatch(line)) return true;
+        }
+        return false;
+    }
+
+    // "-Verb RunAs" (PowerShell Start-Process) or the runas.exe command.
+    [GeneratedRegex(@"-verb\s+['""]?runas\b|(^|[\s&|(])runas(\.exe)?\s", RegexOptions.IgnoreCase)]
+    private static partial Regex SelfElevation();
+
     [GeneratedRegex(@"^rem(\s|$)", RegexOptions.IgnoreCase)]
     private static partial Regex RemLine();
 

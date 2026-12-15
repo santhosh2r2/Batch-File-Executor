@@ -30,7 +30,8 @@ public sealed class MainView : RoundedPanel
     private readonly AnalyticsView _analyticsView = new() { Dock = DockStyle.Fill, Visible = false };
     private readonly FileSettingsView _settingsView = new() { Dock = DockStyle.Fill, Visible = false };
     private readonly StatusLine _editStatus = new() { Dock = DockStyle.Bottom, Visible = false, Padding = new Padding(0, 8, 0, 0), TextWidth = 700 };
-    private readonly Label _placeholder = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Tag = TextRole.Muted, Font = new Font("Segoe UI", 11f) };
+    // Not docked: it covers the header and pages (see OnLayout) instead of replacing them in the layout.
+    private readonly Label _placeholder = new() { TextAlign = ContentAlignment.MiddleCenter, Tag = TextRole.Muted, Font = new Font("Segoe UI", 11f) };
     private readonly Panel _header = new() { Dock = DockStyle.Top, Height = 52 };
     private readonly Panel _pages = new() { Dock = DockStyle.Fill };
 
@@ -68,6 +69,7 @@ public sealed class MainView : RoundedPanel
         Controls.Add(_pages);
         Controls.Add(_header);
         Controls.Add(_placeholder);
+        _placeholder.BringToFront();
 
         _run.Click += async (_, _) => await RunAsync();
         _delete.Click += (_, _) => RequestDelete();
@@ -94,9 +96,12 @@ public sealed class MainView : RoundedPanel
     {
         File = file;
         var hasFile = file != null;
-        _header.Visible = hasFile;
-        _pages.Visible = hasFile;
+        // The header and the editor always stay laid out and visible, so the editor (WebView2) is created
+        // with its final bounds when the window opens. With no file, the placeholder simply covers them.
+        // (Hiding them at startup and showing them after the first file was added left the header
+        // overlapping the top of the editor.)
         _placeholder.Visible = !hasFile;
+        if (!hasFile) _title.Text = "";
         _placeholder.Text = hasFiles ? "Select a batch file." : "Add or upload a batch file to get started.";
         if (file == null) return;
 
@@ -104,6 +109,12 @@ public sealed class MainView : RoundedPanel
         _ = _editor.SetContentAsync(file.text);
         UpdateButtons();
         RefreshPage();
+    }
+
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+        _placeholder.Bounds = DisplayRectangle;
     }
 
     /// <summary>Reloads analytics after new log lines or runs.</summary>

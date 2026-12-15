@@ -116,3 +116,22 @@ public class Test_BatchScriptReadFile : IDisposable
         Assert.Equal("echo Grüße", BatchScript.ReadFile(_path));
     }
 }
+
+public class Test_SelfElevation
+{
+    [Theory]
+    [InlineData("powershell -Command \"Start-Process -Verb RunAs -FilePath '%0' -ArgumentList 'am_admin'\"")]
+    [InlineData("if not \"%1\"==\"am_admin\" (\n    powershell -Command \"Start-Process -Verb RunAs -FilePath '%0'\"\n    exit /b\n)")]
+    [InlineData("powershell start-process cmd -verb 'runas'")]
+    [InlineData("runas /user:Administrator \"%0\"")]
+    [InlineData("@runas.exe /user:admin cmd")]
+    public void DetectsSelfElevation(string text) => Assert.True(BatchScript.RestartsItselfElevated(text));
+
+    [Theory]
+    [InlineData("echo hello")]
+    [InlineData("rem powershell Start-Process -Verb RunAs")]
+    [InlineData(":: runas /user:admin")]
+    [InlineData("echo The runas_log file")]
+    [InlineData("start notepad")]
+    public void IgnoresOtherScripts(string text) => Assert.False(BatchScript.RestartsItselfElevated(text));
+}
