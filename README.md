@@ -1,8 +1,23 @@
 # Batch.File.Executor
 
-- Install the nuget-packages
-- Run the start project
-- Make sure you have `X:\` disk to publish using pipeline
+Windows app for storing, editing and running batch files (.NET 8, WinForms, SQLite, Monaco editor).
+
+## Build, test, publish
+
+Requires Windows, the .NET 8 SDK and the Microsoft Edge WebView2 Runtime (included in Windows 10/11).
+
+```powershell
+dotnet build Batch.File.Executor.sln
+dotnet test Unit.Tests
+dotnet publish Batch.File.Executor -c Release -r win-x64 -o publish
+```
+
+`publish\` then holds `Batch.File.Executor.exe` (self-contained single file), `editor.html` and `Lib\` (Monaco).
+Copy the whole folder; the exe loads the editor from the files next to it.
+
+The GitLab pipeline (`.gitlab-ci.yml`) runs the same steps on a Windows runner tagged `windows`:
+build (warnings as errors), test (JUnit report and coverage in the merge request) and, on the default
+branch and on tags, publish as a downloadable artifact.
 
 ## Projects
 

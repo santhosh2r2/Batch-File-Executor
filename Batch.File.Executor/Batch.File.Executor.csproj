@@ -11,6 +11,13 @@
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
 		<ApplicationIcon>Resources\app.ico</ApplicationIcon>
 
+		<!-- Single-file publish: exe + editor.html + Lib\ only. Native DLLs (SQLite, WebView2 loader)
+		     are packed into the exe and extracted on start; the bundle is compressed. -->
+		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+		<EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+		<PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+		<DebugType>embedded</DebugType>
+
 		<!-- Shown in the title bar and the About dialog as "2026.12-1". -->
 		<Version>2026.12.1</Version>
 		<InformationalVersion>2026.12-1</InformationalVersion>
@@ -34,14 +41,19 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- Loaded by WebView2 from disk, so it must stay a loose file next to the exe. -->
 		<None Update="editor.html">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+			<ExcludeFromSingleFile>true</ExcludeFromSingleFile>
 		</None>
 	</ItemGroup>
 
 	<ItemGroup>
 		<Content Include="Lib\**">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+			<ExcludeFromSingleFile>true</ExcludeFromSingleFile>
 		</Content>
 	</ItemGroup>
 

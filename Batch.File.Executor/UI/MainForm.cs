@@ -36,8 +36,10 @@ public sealed class MainForm : BorderlessForm
     public MainForm() : base($"Batch file executor ({AppInfo.Version})", isDialog: false)
     {
         Resizable = true;
-        Size = new Size(1240, 780);
         MinimumSize = new Size(900, 580);
+        // Preferred 1240x780, but never larger than the screen's working area (small laptop screens).
+        var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1240, 780);
+        Size = new Size(Math.Min(1240, area.Width - 40), Math.Min(780, area.Height - 40));
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
         _mainView = new MainView(_store, new StatsService(), new ExecutionService()) { Dock = DockStyle.Fill };
