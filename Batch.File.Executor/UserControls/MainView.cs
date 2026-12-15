@@ -20,9 +20,9 @@ public partial class MainView : UserControl
         }
     }
 
-    public event EventHandler LogUpdate;
+    public event EventHandler? LogUpdate;
 
-    private static AppLogger _logger = new();
+    private readonly ExecutionService _executionService = new();
 
     public event EventHandler<BatchFileEventArgs>? HandleRemoveBatchFile = null;
 
@@ -66,16 +66,21 @@ public partial class MainView : UserControl
 
 
     #endregion
-    public void btnPlay_Click(object sender, EventArgs e)
+    public async void btnPlay_Click(object sender, EventArgs e)
     {
         if (BatchFile == null) return;
-        BatchFile.Execute();
 
-        var app = new BatchFileAppController(BatchFile);
-        app.Update();
-        _logger.Write(LogLevel.Info, BatchFile.Id, $"Updated entries in database for '{BatchFile.display_name}'");
-        LogUpdate?.Invoke(sender, e);
-
+        // The script runs in the background; the window stays responsive.
+        btnPlay.Enabled = false;
+        try
+        {
+            await _executionService.RunAsync(BatchFile);
+        }
+        finally
+        {
+            btnPlay.Enabled = true;
+            LogUpdate?.Invoke(this, EventArgs.Empty);
+        }
     }
     public void btnDelete_Click(object sender, EventArgs e)
     {

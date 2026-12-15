@@ -9,25 +9,13 @@ namespace Unit.Tests;
 /// Writes through the app's real NLog configuration into a throw-away database
 /// in a temp folder, never into the user's own BatchExecutor.db.
 /// </summary>
+[Collection(AppPathsCollection.Name)]
 public class Test_NLog : IDisposable
 {
-    private readonly string _dataDirectory;
+    private readonly TempDataFolder _data = new();
     private readonly AppLogger _logger = new();
 
-    public Test_NLog()
-    {
-        _dataDirectory = Path.Combine(Path.GetTempPath(), "bfe-tests-" + Guid.NewGuid().ToString("N"));
-        AppPaths.UseDataDirectory(_dataDirectory);
-        BatchFileExecutorContext.EnsureDatabase();
-        AppLogger.Configure(NLog.LogLevel.Trace);
-    }
-
-    public void Dispose()
-    {
-        LogManager.Shutdown();
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        try { Directory.Delete(_dataDirectory, recursive: true); } catch (IOException) { }
-    }
+    public void Dispose() => _data.Dispose();
 
     private static List<Log> ReadLogs()
     {

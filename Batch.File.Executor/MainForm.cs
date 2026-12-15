@@ -379,11 +379,7 @@ public partial class MainForm : Form
 
             if (multiFiles.Length == 0)
             {
-                if (IsNameTaken(filename))
-                {
-                    ShowNameTaken(filename);
-                    return;
-                }
+                if (!IsValid(filename, content)) return;
                 var file = new BatchFile()
                 {
                     display_name = filename,
@@ -405,15 +401,17 @@ public partial class MainForm : Form
                 foreach (var file in multiFiles)
                 {
                     var name = Path.GetFileNameWithoutExtension(file);
-                    if (IsNameTaken(name))
+                    var text = System.IO.File.ReadAllText(file, Encoding.UTF8);
+                    var check = BatchFileValidator.Validate(name, text, _batchFileList.Select(b => b.display_name));
+                    if (!check.IsValid)
                     {
-                        _logger.Write(LogLevel.Warn, null, $"Skipped '{name}': a file with this name already exists");
+                        _logger.Write(LogLevel.Warn, null, $"Skipped '{name}': {check.Message}");
                         continue;
                     }
                     var f = new BatchFile()
                     {
                         display_name = name,
-                        text = System.IO.File.ReadAllText(file, Encoding.UTF8),
+                        text = text,
                         created_at = DateTime.UtcNow,
                         imported_from = Path.GetDirectoryName(file),
                     };
@@ -435,11 +433,7 @@ public partial class MainForm : Form
         var dialog = new DialogNewFile();
         if (DialogResult.OK == dialog.ShowDialog())
         {
-            if (IsNameTaken(dialog.Filename))
-            {
-                ShowNameTaken(dialog.Filename);
-                return;
-            }
+            if (!IsValid(dialog.Filename, dialog.FileContent)) return;
             var file = new BatchFile()
             {
                 display_name = dialog.Filename,
@@ -469,13 +463,15 @@ public partial class MainForm : Form
 
     }
 
-    // Display names are unique (unique index on BatchFile.display_name).
-    private bool IsNameTaken(string name) =>
-        _batchFileList.Any(f => string.Equals(f.display_name, name.Trim(), StringComparison.OrdinalIgnoreCase));
-
-    private static void ShowNameTaken(string name) =>
-        MessageBox.Show($"A batch file named '{name}' already exists. Choose another name.",
-            "Name already taken", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    private bool IsValid(string name, string content)
+    {
+        var result = BatchFileValidator.Validate(name, content, _batchFileList.Select(f => f.display_name));
+        if (!result.IsValid)
+        {
+            MessageBox.Show(result.Message, "File is not valid", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        return result.IsValid;
+    }
 
     private void MainForm_FormClosed(object sender, FormClosedEventArgs e)
     {
