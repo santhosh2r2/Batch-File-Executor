@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
 
 namespace Batch.File.Executor.Models;
@@ -51,11 +51,16 @@ public class Log
     public BatchFile? BatchFile { get; set; }
 }
 
+/// <summary>A log row as shown in the log viewer: "2024-08-17T20:25:00Z  Execution finished".</summary>
 public class LogItem(Log log)
 {
     public Log Log => log;
-    public string FullMessage => $"{DateTime.SpecifyKind(Log.LogDate, DateTimeKind.Utc).ToLocalTime():yyyy-MM-dd HH:mm:ss} [{Log.Level}]    {Log.Message}";
     public int Id => Log.Id;
+
+    /// <summary>LogDate is stored in UTC; SQLite returns it without a kind.</summary>
+    public DateTime LogDateUtc => DateTime.SpecifyKind(Log.LogDate, DateTimeKind.Utc);
+    public string Timestamp => LogDateUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+    public string FullMessage => $"{Timestamp}  {Log.Message}";
 }
 
 public class BatchFileExecutorContext : DbContext

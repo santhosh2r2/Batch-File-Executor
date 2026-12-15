@@ -133,3 +133,28 @@ public class Test_ExecutionService : IDisposable
         Assert.Empty(context.ExecutionLogs.Where(e => e.BatchFileId == file.Id));
     }
 }
+
+public class Test_StaleScriptCleanup : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("bfe-cleanup-").FullName;
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    [Fact]
+    public void DeletesOnlyOldScriptsWithThePrefix()
+    {
+        var old = Path.Combine(_dir, "bfe_old.bat");
+        var fresh = Path.Combine(_dir, "bfe_fresh.bat");
+        var other = Path.Combine(_dir, "other.bat");
+        foreach (var f in new[] { old, fresh, other }) System.IO.File.WriteAllText(f, "echo");
+        System.IO.File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-2));
+        System.IO.File.SetLastWriteTimeUtc(other, DateTime.UtcNow.AddDays(-2));
+
+        var deleted = ExecutionService.CleanupStaleScripts(TimeSpan.FromDays(1), _dir);
+
+        Assert.Equal(1, deleted);
+        Assert.False(System.IO.File.Exists(old));
+        Assert.True(System.IO.File.Exists(fresh));
+        Assert.True(System.IO.File.Exists(other));
+    }
+}

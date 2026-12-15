@@ -88,3 +88,31 @@ public class Test_BatchFileValidator
     public void RenamingToOwnNameIsAllowed() =>
         Assert.True(BatchFileValidator.ValidateName("Open hosts", Existing, currentName: "Open hosts").IsValid);
 }
+
+public class Test_BatchScriptReadFile : IDisposable
+{
+    private readonly string _path = Path.Combine(Path.GetTempPath(), $"bfe_read_{Guid.NewGuid():N}.bat");
+
+    public void Dispose() => System.IO.File.Delete(_path);
+
+    [Fact]
+    public void ReadsUtf8WithBom()
+    {
+        System.IO.File.WriteAllText(_path, "echo Grüße", new System.Text.UTF8Encoding(true));
+        Assert.Equal("echo Grüße", BatchScript.ReadFile(_path));
+    }
+
+    [Fact]
+    public void ReadsUtf8WithoutBom()
+    {
+        System.IO.File.WriteAllText(_path, "echo Grüße", new System.Text.UTF8Encoding(false));
+        Assert.Equal("echo Grüße", BatchScript.ReadFile(_path));
+    }
+
+    [Fact]
+    public void FallsBackToConsoleCodePage()
+    {
+        System.IO.File.WriteAllBytes(_path, BatchScript.ConsoleEncoding.GetBytes("echo Grüße"));
+        Assert.Equal("echo Grüße", BatchScript.ReadFile(_path));
+    }
+}

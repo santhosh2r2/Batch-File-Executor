@@ -1,4 +1,4 @@
-﻿using Batch.File.Executor.Models;
+using Batch.File.Executor.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit.Abstractions;
@@ -154,11 +154,13 @@ public class Test_EF_Database : IDisposable
     }
 
     [Fact]
-    public void LogItemShowsUtcLogDateInLocalTime()
+    public void LogItemShowsIsoUtcTimestamp()
     {
-        var utc = new DateTime(2024, 8, 17, 20, 25, 0, DateTimeKind.Utc);
-        var item = new LogItem(new Log { LogDate = DateTime.SpecifyKind(utc, DateTimeKind.Unspecified), Level = "INFO", Message = "m" });
+        var stored = new DateTime(2024, 8, 17, 20, 25, 0, DateTimeKind.Unspecified); // as read from SQLite
+        var item = new LogItem(new Log { LogDate = stored, Level = "INFO", Message = "Execution finished" });
 
-        Assert.StartsWith(utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), item.FullMessage);
+        Assert.Equal("2024-08-17T20:25:00Z", item.Timestamp);
+        Assert.Equal("2024-08-17T20:25:00Z  Execution finished", item.FullMessage);
+        Assert.Equal(DateTimeKind.Utc, item.LogDateUtc.Kind);
     }
 }

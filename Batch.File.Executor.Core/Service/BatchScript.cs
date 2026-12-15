@@ -36,6 +36,25 @@ public static partial class BatchScript
         return text + "\r\n";
     }
 
+    /// <summary>
+    /// Reads a .bat file from disk: UTF-8 (with or without BOM) when the bytes are valid UTF-8,
+    /// otherwise the console code page that Notepad-era and cmd-written batch files use.
+    /// </summary>
+    public static string ReadFile(string path)
+    {
+        var bytes = System.IO.File.ReadAllBytes(path);
+        var strictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+        try
+        {
+            var text = strictUtf8.GetString(bytes);
+            return text.Length > 0 && text[0] == '\uFEFF' ? text[1..] : text;
+        }
+        catch (DecoderFallbackException)
+        {
+            return ConsoleEncoding.GetString(bytes);
+        }
+    }
+
     public static string NormalizeLineEndings(string text) =>
         text.Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", "\r\n");
 

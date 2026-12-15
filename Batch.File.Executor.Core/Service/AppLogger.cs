@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using NLog;
 using NLog.Config;
 using NLog.Targets;
@@ -8,6 +8,12 @@ namespace Batch.File.Executor.Service;
 public class AppLogger
 {
     private static readonly Logger Logger = LogManager.GetLogger("BatchFileExecutor");
+
+    /// <summary>
+    /// Raised after a line was written (on the writing thread), so views can refresh.
+    /// The argument is the batch file id, or null for app-level messages.
+    /// </summary>
+    public static event Action<int?>? MessageWritten;
 
     /// <summary>Writes a log line. Pass null for app-level messages that belong to no batch file.</summary>
     public void Write(LogLevel logLevel, int? batchFileId, string message)
@@ -19,6 +25,7 @@ public class AppLogger
         }
 
         Logger.Log(logEventInfo);
+        MessageWritten?.Invoke(batchFileId);
     }
 
     /// <summary>

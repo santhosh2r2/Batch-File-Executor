@@ -40,6 +40,24 @@ public class ExecutionService(Func<BatchFileExecutorContext>? contextFactory = n
     private readonly Func<BatchFileExecutorContext> _contextFactory = contextFactory ?? (() => new BatchFileExecutorContext());
     private readonly AppLogger _logger = logger ?? new AppLogger();
 
+    public const string ScriptPrefix = "bfe_";
+
+    /// <summary>
+    /// Deletes temporary scripts left behind when the app was killed during a run.
+    /// Only files older than <paramref name="minimumAge"/> are touched, so a second
+    /// running instance keeps its scripts.
+    /// </summary>
+    public static int CleanupStaleScripts(TimeSpan minimumAge, string? directory = null)
+    {
+        var deleted = 0;
+        foreach (var path in Directory.EnumerateFiles(directory ?? Path.GetTempPath(), ScriptPrefix + "*.bat"))
+        {
+            if (DateTime.UtcNow - System.IO.File.GetLastWriteTimeUtc(path) < minimumAge) continue;
+            if (TryDelete(path)) deleted++;
+        }
+        return deleted;
+    }
+
     public static ExecutionMode GetMode(BatchFile file)
     {
         if (file.run_as_admin) return ExecutionMode.Elevated;
@@ -50,7 +68,7 @@ public class ExecutionService(Func<BatchFileExecutorContext>? contextFactory = n
     public async Task<ExecutionResult> RunAsync(BatchFile file, CancellationToken cancellationToken = default)
     {
         var mode = GetMode(file);
-        var scriptPath = Path.Combine(Path.GetTempPath(), $"bfe_{Guid.NewGuid():N}.bat");
+        var scriptPath = Path.Combine(Path.GetTempPath(), $"{ScriptPrefix}{Guid.NewGuid():N}.bat");
         var start = DateTime.UtcNow;
         int? exitCode = null;
         var status = ExecutionStatus.Completed;
@@ -188,8 +206,16 @@ public class ExecutionService(Func<BatchFileExecutorContext>? contextFactory = n
         _ => "",
     };
 
-    private static void TryDelete(string path)
+    private static bool TryDelete(string path)
     {
-        try { System.IO.File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try
+        {
+            System.IO.File.Delete(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }

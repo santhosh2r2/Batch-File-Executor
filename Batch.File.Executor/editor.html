@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -11,6 +11,7 @@
             width: 100%;
             height: 100%;
             overflow: hidden;
+            background: transparent;
         }
 
         #container {
@@ -23,39 +24,58 @@
 <body>
     <div id="container"></div>
     <script>
+        // Called from C# (EditorView). Calls made before Monaco has loaded are kept
+        // and applied once the editor exists, so the first file is never lost.
+        let editor = null;
+        let pending = { content: '', readOnly: true, theme: 'vs-dark' };
 
-        let editor; // Declare the editor variable globally
-
-        // Configure the path to the local Monaco Editor files
-        require.config({
-            paths: {
-                'vs': 'Lib/Monaco/min/vs'
-            }
-        });
+        require.config({ paths: { 'vs': 'Lib/Monaco/min/vs' } });
         require(['vs/editor/editor.main'], function () {
             editor = monaco.editor.create(document.getElementById('container'), {
-                value: [
-                    'loading...',
-                ].join('\n'),
-                language: 'bat', // Set language to Batch script
-                minimap: { enabled: false }, // Hide the mini-map
-                theme: 'vs-light', // vs-dark
-                automaticLayout: true,  
-                wordWrap: "on",
+                value: pending.content,
+                language: 'bat',
+                theme: pending.theme,
+                readOnly: pending.readOnly,
+                minimap: { enabled: false },
+                automaticLayout: true,
+                wordWrap: 'on',
+                scrollBeyondLastLine: false,
+                renderLineHighlight: 'none',
+                fontSize: 13,
             });
+            // Keys pressed inside the browser never reach the WinForms window,
+            // so the app's shortcuts are forwarded as messages.
+            const post = (message) => window.chrome?.webview?.postMessage(message);
+            editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => post('save'));
+            editor.addCommand(monaco.KeyCode.F5, () => post('run'));
+            editor.addCommand(monaco.KeyCode.Escape, () => post('cancel'),
+                '!suggestWidgetVisible && !findWidgetVisible && !renameInputVisible');
+            post('ready');
         });
 
-        // Function to set content dynamically from C#
         function setEditorContent(content) {
+            pending.content = content;
             if (editor) {
                 editor.setValue(content);
-            } else {
-                console.error("Editor is not initialized.");
+                editor.setScrollTop(0);
             }
         }
-        // Function to get the content of the Monaco Editor
+
         function getEditorContent() {
-            return editor ? editor.getValue() : '';
+            return editor ? editor.getValue() : pending.content;
+        }
+
+        function setReadOnly(readOnly) {
+            pending.readOnly = readOnly;
+            if (editor) {
+                editor.updateOptions({ readOnly: readOnly });
+                if (!readOnly) editor.focus();
+            }
+        }
+
+        function setTheme(dark) {
+            pending.theme = dark ? 'vs-dark' : 'vs';
+            if (editor) monaco.editor.setTheme(pending.theme);
         }
     </script>
 </body>
