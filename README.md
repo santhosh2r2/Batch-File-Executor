@@ -25,9 +25,11 @@ A Windows app to keep all your batch files in one place, and to edit, run and tr
 
 **Requirements:** Windows 10 or 11 (64-bit) with the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 10/11 usually include. You don't need to install .NET; the exe includes it.
 
-1. Get the `publish` folder from a pipeline artifact, or [build it yourself](docs/development.md#publish).
-2. Keep the folder together: `Batch.File.Executor.exe` loads the editor from `editor.html` and `Lib\` next to it.
+1. Download `BatchFileExecutor-<version>-win-x64.zip` from the [latest release](https://github.com/santhosh2r2/Batch-File-Executor/releases/latest), or [build it yourself](docs/development.md#publish).
+2. Extract the zip and keep the folder together: `Batch.File.Executor.exe` loads the editor from `editor.html` and `Lib\` next to it.
 3. Start `Batch.File.Executor.exe`, then add a file with **New file** (Ctrl+N) or **Upload** (Ctrl+U).
+
+Every merged pull request is released automatically as version `YYYY.MM-N`, for example `2026.12-1`; see [Releases](docs/development.md#releases).
 
 Your data is stored in `%LOCALAPPDATA%\BatchFileExecutor`, separately from the exe, so replacing the exe with a newer version keeps your files.
 

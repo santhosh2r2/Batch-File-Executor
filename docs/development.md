@@ -43,6 +43,32 @@ dotnet publish Batch.File.Executor -c Release -r win-x64 -o publish
 
 Ship the whole folder.
 
+## CI on GitHub Actions
+
+`.github/workflows/release.yml`:
+
+| Event | What runs |
+|---|---|
+| Pull request to `main` | Build (`-warnaserror`), test, package. The zip is kept as a run artifact with a preview version such as `2026.12-1-pr3`. |
+| Merge / push to `main` | The same, then a [release](#releases) |
+| Manual run (Actions → *Build and release* → *Run workflow*) | The same as a merge, for the selected branch |
+
+## Releases
+
+Every merge into `main` is released automatically. There's nothing to bump by hand.
+
+- **Version:** `YYYY.MM-N` in UTC. `N` counts up within the month and starts again at 1 the next month: `2026.12-1`, `2026.12-2`, `2027.01-1`.
+- The workflow finds the highest `YYYY.MM-N` tag of the current month, adds 1, and builds that version into the exe: `InformationalVersion` = `2026.12-2` (title bar and About), `Version` = `2026.12.2`.
+- It creates the git tag on the merge commit and a GitHub release named *Batch File Executor 2026.12-2*. The release has the files `BatchFileExecutor-2026.12-2-win-x64.zip` and `….zip.sha256`, and its notes list the PRs merged since the previous release.
+- Releases are queued one after another, so two merges never get the same number.
+- Re-running the workflow for a commit that already has a version keeps that version and replaces the release files.
+
+Checking a download:
+
+```powershell
+(Get-FileHash .\BatchFileExecutor-2026.12-2-win-x64.zip -Algorithm SHA256).Hash.ToLower()   # compare with the .sha256 file
+```
+
 ## CI pipeline (GitLab)
 
 `.gitlab-ci.yml` runs on a **Windows** runner tagged `windows` (self-hosted shell executor with PowerShell). For GitLab.com hosted runners, change the tag to `saas-windows-medium-amd64`.
@@ -55,18 +81,14 @@ Ship the whole folder.
 
 NuGet packages are cached per `.csproj` hash.
 
-## Releasing a version
+## Version in local builds
 
-The version shown in the title bar and in About comes from `Batch.File.Executor.csproj`:
+`Batch.File.Executor.csproj` holds a default version for local and GitLab builds; the GitHub workflow overrides it for releases:
 
 ```xml
 <Version>2026.12.1</Version>
 <InformationalVersion>2026.12-1</InformationalVersion>
 ```
-
-1. Bump both values (format `YYYY.MM-N`).
-2. Merge to `main`, then tag the commit, for example `2026.12-1`.
-3. The `publish` job builds the artifact `BatchFileExecutor-<tag>`.
 
 The release date in About is the build time (assembly metadata `ReleaseDate`).
 
