@@ -9,45 +9,51 @@
 		<PublishSingleFile>true</PublishSingleFile>
 		<SelfContained>true</SelfContained>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
+		<ApplicationIcon>Resources\app.ico</ApplicationIcon>
+
+		<!-- Single-file publish: exe + editor.html + Lib\ only. Native DLLs (SQLite, WebView2 loader)
+		     are packed into the exe and extracted on start; the bundle is compressed. -->
+		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+		<EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+		<PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+		<DebugType>embedded</DebugType>
+
+		<!-- Shown in the title bar and the About dialog as "2026.12-1". -->
+		<Version>2026.12.1</Version>
+		<InformationalVersion>2026.12-1</InformationalVersion>
+		<Authors>Santhosh Balaji Ramesh</Authors>
+		<Product>Batch file executor</Product>
 	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- Release date in the About dialog: the time of the build. -->
+		<AssemblyMetadata Include="ReleaseDate" Value="$([System.DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))" />
+	</ItemGroup>
 
 
 	<ItemGroup>
 		<PackageReference Include="FontAwesome.Sharp" Version="6.6.0" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.8" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.8" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.8">
-			<PrivateAssets>all</PrivateAssets>
-			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-		</PackageReference>
 		<PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2739.15" />
-		<PackageReference Include="NLog" Version="5.3.3" />
-		<PackageReference Include="NLog.Database" Version="5.3.3" />
-		<PackageReference Include="NLog.Extensions.Logging" Version="5.3.12" />
-		<PackageReference Include="System.Data.SQLite" Version="1.0.118" />
 	</ItemGroup>
 
 	<ItemGroup>
-		<Compile Update="Views\DialogUpload.cs">
-		  <SubType>Form</SubType>
-		</Compile>
-		<Compile Update="Views\DialogNewFile.cs">
-			<SubType>Form</SubType>
-		</Compile>
+		<ProjectReference Include="..\Batch.File.Executor.Core\Batch.File.Executor.Core.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- Loaded by WebView2 from disk, so it must stay a loose file next to the exe. -->
 		<None Update="editor.html">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
-		<None Update="NLog.config">
-		  <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+			<ExcludeFromSingleFile>true</ExcludeFromSingleFile>
 		</None>
 	</ItemGroup>
 
 	<ItemGroup>
 		<Content Include="Lib\**">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+			<ExcludeFromSingleFile>true</ExcludeFromSingleFile>
 		</Content>
 	</ItemGroup>
 
