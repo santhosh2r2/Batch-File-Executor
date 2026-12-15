@@ -1,10 +1,48 @@
-# Batch.File.Executor
+# Batch File Executor
 
-Windows app for storing, editing and running batch files (.NET 8, WinForms, SQLite, Monaco editor).
+A Windows app to keep all your batch files in one place, and to edit, run and track them.
 
-## Build, test, publish
+![Main window, dark theme](docs/images/main-dark.png)
 
-Requires Windows, the .NET 8 SDK and the Microsoft Edge WebView2 Runtime (included in Windows 10/11).
+## Features
+
+- **One place for your scripts:** create batch files in the app, or upload existing `.bat` / `.cmd` files (several at once). Everything is stored in a local SQLite database.
+- **Editor with syntax highlighting:** a built-in Monaco editor (the editor of VS Code), read-only until you choose Edit.
+- **Run with one key:** press F5. Output and errors appear live in the log. Files can also run in a console window or as administrator.
+- **Analytics:** total runs, average run time and last run for each file, plus app-wide stats.
+- **Checks before saving:** names must be unique, and `pause` commands are flagged (there is a per-file "Add pause at the end of file" option instead).
+- **Light and dark theme**, plus keyboard shortcuts for every action.
+
+| Analytics | File settings (light theme) |
+|---|---|
+| ![Analytics view](docs/images/analytics-dark.png) | ![File settings, light theme](docs/images/file-settings-light.png) |
+
+| New file | App settings |
+|---|---|
+| ![New file dialog](docs/images/new-file-dialog.png) | ![App settings dialog](docs/images/app-settings-dialog.png) |
+
+## Getting started
+
+**Requirements:** Windows 10 or 11 (64-bit) with the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 10/11 usually include. You don't need to install .NET; the exe includes it.
+
+1. Get the `publish` folder from a pipeline artifact, or [build it yourself](docs/development.md#publish).
+2. Keep the folder together: `Batch.File.Executor.exe` loads the editor from `editor.html` and `Lib\` next to it.
+3. Start `Batch.File.Executor.exe`, then add a file with **New file** (Ctrl+N) or **Upload** (Ctrl+U).
+
+Your data is stored in `%LOCALAPPDATA%\BatchFileExecutor`, separately from the exe, so replacing the exe with a newer version keeps your files.
+
+## Documentation
+
+| Guide | For |
+|---|---|
+| [User guide](docs/user-guide.md) | Working with files, run modes, analytics, settings, shortcuts, where data is stored |
+| [Architecture](docs/architecture.md) | Projects, main classes, how a run works, UI structure |
+| [Database](docs/database.md) | Tables, relationships, delete rules, logging into the database |
+| [Development](docs/development.md) | Build, test, publish, CI pipeline, releasing a version |
+
+Background, design mockups and the build series: [project page](https://santhosh2r2.github.io/youtube/projects/batch-executor/01-introduction/).
+
+## Quick build
 
 ```powershell
 dotnet build Batch.File.Executor.sln
@@ -12,55 +50,8 @@ dotnet test Unit.Tests
 dotnet publish Batch.File.Executor -c Release -r win-x64 -o publish
 ```
 
-`publish\` then holds `Batch.File.Executor.exe` (self-contained single file), `editor.html` and `Lib\` (Monaco).
-Copy the whole folder; the exe loads the editor from the files next to it.
+Requires the .NET 8 SDK on Windows. Details: [Development](docs/development.md).
 
-The GitLab pipeline (`.gitlab-ci.yml`) runs the same steps on a Windows runner tagged `windows`:
-build (warnings as errors), test (JUnit report and coverage in the merge request) and, on the default
-branch and on tags, publish as a downloadable artifact.
+## License
 
-## Projects
-
-- `Batch.File.Executor` – WinForms app. The UI is built in code under `UI/` (no designer files):
-  `MainForm`, `Views/` (main view, editor, analytics, file settings, log viewer), `Dialogs/`,
-  `Theme.cs` (dark/light palettes), `BorderlessForm.cs` (shared window frame)
-- `Batch.File.Executor.Core` – data model, `BatchFileExecutorContext`, logging (`AppLogger`), paths (`AppPaths`),
-  `ExecutionService`, `BatchFileStore`, `StatsService`, `BatchFileValidator`, `AppSettings`
-- `Unit.Tests` – xUnit tests against `Batch.File.Executor.Core`
-
-## Data location
-
-The database and log files are stored per user, independent of the folder the exe is started from:
-
-- Database: `%LOCALAPPDATA%\BatchFileExecutor\BatchExecutor.db` (created on first start)
-- Logs: `%LOCALAPPDATA%\BatchFileExecutor\logs\AppLog.<date>.txt`
-
-- Settings (theme): `%LOCALAPPDATA%\BatchFileExecutor\settings.json`
-
-Set the environment variable `BATCH_EXECUTOR_DATA` to a folder to keep all of this somewhere else
-(for testing, or a portable copy).
-
-Logging is configured in code (`AppLogger.Configure`); there is no `NLog.config` file.
-Databases from older versions (`batchfileexecutor.db` next to the exe) are not read.
-
-## Running batch files
-
-| Mode | When | Output |
-|---|---|---|
-| Captured | default | hidden window; stdout/stderr lines go to the log |
-| Console window | "Add pause at the end of file" is on, or the script itself contains `pause` | visible window; close it to finish |
-| Administrator | "Run as administrator" is on | UAC prompt, visible window; only start, end and exit code are logged |
-
-Every run is recorded in `ExecutionLog` (start, end, exit code) and shown in the analytics view.
-
-## Keyboard shortcuts
-
-| Key | Action |
-|---|---|
-| F5 | Run the selected file |
-| Ctrl+E / Ctrl+S / Esc | Edit / save / discard changes |
-| Ctrl+H | Analytics and logs of the file |
-| Ctrl+I | File settings |
-| Ctrl+N / Ctrl+U | New file / upload files |
-| Ctrl+, | App settings (stats, database, theme) |
-| Del | Delete the selected file (asks first) |
+[MIT](LICENSE.txt) © Santhosh Balaji Ramesh

@@ -48,10 +48,11 @@ public sealed class MainForm : BorderlessForm
         BuildLayout();
         WireEvents();
 
+        // Log first, then load: the window has no handle yet, so this line would not trigger a refresh.
+        _logger.Write(LogLevel.Info, null, "App started");
         LoadFiles(selectId: null);
         RefreshLogs();
         Shown += (_, _) => ActiveControl = _files; // start in the file list, not on a title-bar button
-        _logger.Write(LogLevel.Info, null, "App started");
     }
 
     private void BuildTitleBar()
