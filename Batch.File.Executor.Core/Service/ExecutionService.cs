@@ -74,6 +74,10 @@ public class ExecutionService(Func<BatchFileExecutorContext>? contextFactory = n
         var status = ExecutionStatus.Completed;
 
         _logger.Write(LogLevel.Info, file.Id, $"Execution started - '{file.display_name}'" + ModeSuffix(mode));
+        if (BatchScript.RestartsItselfElevated(file.text))
+        {
+            _logger.Write(LogLevel.Warn, file.Id, BatchScript.SelfElevationMessage);
+        }
         try
         {
             await System.IO.File.WriteAllTextAsync(scriptPath, BatchScript.Prepare(file), BatchScript.ConsoleEncoding, cancellationToken)
@@ -100,7 +104,13 @@ public class ExecutionService(Func<BatchFileExecutorContext>? contextFactory = n
         }
         finally
         {
-            TryDelete(scriptPath);
+            // A script in a window may have started another process that still reads this file,
+            // e.g. a copy of itself as administrator ("Start-Process -Verb RunAs '%0'"). Deleting
+            // the file now would break that copy, so the startup cleanup removes it a day later.
+            if (mode == ExecutionMode.Captured || status != ExecutionStatus.Completed)
+            {
+                TryDelete(scriptPath);
+            }
         }
 
         var end = DateTime.UtcNow;

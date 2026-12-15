@@ -45,6 +45,7 @@ public sealed class NewFileDialog : DialogForm
         var cancel = new DialogButton("Cancel") { DialogResult = DialogResult.Cancel };
         AddFooterButtons(cancel, _save);
         CancelButton = cancel;
+        AcceptButton = _save; // Enter in the Filename box saves; the Content box keeps Enter for new lines
 
         _name.TextChanged += (_, _) => Validate();
         _content.TextChanged += (_, _) => Validate();

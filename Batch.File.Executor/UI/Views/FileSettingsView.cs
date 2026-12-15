@@ -9,6 +9,8 @@ public sealed class FileSettingsView : RoundedPanel
     private readonly CheckBox _runAsAdmin = new() { AutoSize = true, Margin = new Padding(0, 4, 0, 4) };
     private readonly CheckBox _addPause = new() { AutoSize = true, Margin = new Padding(0, 4, 0, 4) };
     private readonly StatusLine _adminNote = new() { Margin = new Padding(0, 2, 0, 2), TextWidth = 460 };
+    private readonly StatusLine _selfElevationNote = new() { Margin = new Padding(0, 0, 0, 8), TextWidth = 600 };
+    private bool _selfElevates;
     private readonly RoundedPanel _pauseWarning = new() { BorderRole = TextRole.Warning, Height = 76, Width = 470, Padding = new Padding(12, 8, 12, 8) };
     private bool _loading;
 
@@ -28,6 +30,7 @@ public sealed class FileSettingsView : RoundedPanel
         _imported = grid.AddRow("Imported from:");
 
         grid.AddHeading("File execution settings");
+        grid.AddControl(_selfElevationNote);
         grid.Controls.Add(new Label { Text = "Run as administrator", AutoSize = true, Margin = new Padding(0, 6, 0, 4) }, 0, grid.RowCount);
         grid.Controls.Add(_runAsAdmin, 1, grid.RowCount++);
         grid.AddControl(_adminNote);
@@ -54,6 +57,7 @@ public sealed class FileSettingsView : RoundedPanel
         _imported.Text = file.imported_from ?? "Created in the app";
         _runAsAdmin.Checked = file.run_as_admin;
         _addPause.Checked = file.add_pause_at_end;
+        _selfElevates = Service.BatchScript.RestartsItselfElevated(file.text);
         _loading = false;
         UpdateNotes();
     }
@@ -67,6 +71,10 @@ public sealed class FileSettingsView : RoundedPanel
     private void UpdateNotes()
     {
         _pauseWarning.Visible = _addPause.Checked;
+        if (_selfElevates)
+            _selfElevationNote.ShowWarning(Service.BatchScript.SelfElevationMessage);
+        else
+            _selfElevationNote.Clear();
         if (_runAsAdmin.Checked)
             _adminNote.ShowWarning("Runs in its own console window after a UAC prompt; its output is not shown in the log.");
         else
