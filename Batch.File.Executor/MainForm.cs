@@ -52,7 +52,6 @@ public partial class MainForm : Form
 
     public MainForm()
     {
-        AppControllerBase.CreateDatabase();
         InitializeComponent();
 
         this.FormBorderStyle = FormBorderStyle.None;
@@ -82,7 +81,7 @@ public partial class MainForm : Form
         mainView.HandleRemoveBatchFile += OnRemoveBatchFile;
         mainView.LogUpdate += OnLogUpdate;
 
-        _logger.Write(LogLevel.Info, -1, "App started");
+        _logger.Write(LogLevel.Info, null, "App started");
 
         SetLogList();
 
@@ -95,7 +94,7 @@ public partial class MainForm : Form
             .ToList();
         _logs = new BindingList<LogItem>(logs.Select(l => new LogItem(l)).ToList());
         listLogs.DataSource = _logs;
-        listLogs.DisplayMember = nameof(LogItem.FullMessasge);
+        listLogs.DisplayMember = nameof(LogItem.FullMessage);
         listLogs.ValueMember = nameof(LogItem.Id);
     }
 
@@ -356,7 +355,8 @@ public partial class MainForm : Form
         // Rerender the panels
         SetPanels();
 
-        _logger.Write(LogLevel.Info, e.File.Id, $"Removed '{e.File.display_name}' from database");
+        // The file row is gone, so this line is logged without a file link.
+        _logger.Write(LogLevel.Info, null, $"Removed '{e.File.display_name}' from database");
         SetLogList();
 
     }
@@ -366,7 +366,7 @@ public partial class MainForm : Form
     {
         void UploadFileLog(string name)
         {
-            _logger.Write(LogLevel.Info, -2, $"Uploading file '{name}'");
+            _logger.Write(LogLevel.Info, null, $"Uploading file '{name}'");
             SetLogList();
         }
         var dialog = new DialogUpload();
@@ -379,11 +379,17 @@ public partial class MainForm : Form
 
             if (multiFiles.Length == 0)
             {
+                if (IsNameTaken(filename))
+                {
+                    ShowNameTaken(filename);
+                    return;
+                }
                 var file = new BatchFile()
                 {
                     display_name = filename,
                     text = content,
                     created_at = DateTime.UtcNow,
+                    imported_from = dialog.SourceDirectory,
                 };
                 new BatchFileAppController(file).Create();
                 _batchFileList.Add(file);
@@ -395,15 +401,21 @@ public partial class MainForm : Form
             }
             else
             {
-                _logger.Write(LogLevel.Info, -1, $"Uploading {multiFiles.Length} files ...");
+                _logger.Write(LogLevel.Info, null, $"Uploading {multiFiles.Length} files ...");
                 foreach (var file in multiFiles)
                 {
                     var name = Path.GetFileNameWithoutExtension(file);
+                    if (IsNameTaken(name))
+                    {
+                        _logger.Write(LogLevel.Warn, null, $"Skipped '{name}': a file with this name already exists");
+                        continue;
+                    }
                     var f = new BatchFile()
                     {
                         display_name = name,
                         text = System.IO.File.ReadAllText(file, Encoding.UTF8),
                         created_at = DateTime.UtcNow,
+                        imported_from = Path.GetDirectoryName(file),
                     };
                     new BatchFileAppController(f).Create();
                     _batchFileList.Add(f);
@@ -411,7 +423,7 @@ public partial class MainForm : Form
                     listFiles.SelectedItem = f;
                     UploadFileLog(name);
                 }
-                _logger.Write(LogLevel.Info, -1, "Upload complete.");
+                _logger.Write(LogLevel.Info, null, "Upload complete.");
                 SetLogList();
             }
         }
@@ -423,6 +435,11 @@ public partial class MainForm : Form
         var dialog = new DialogNewFile();
         if (DialogResult.OK == dialog.ShowDialog())
         {
+            if (IsNameTaken(dialog.Filename))
+            {
+                ShowNameTaken(dialog.Filename);
+                return;
+            }
             var file = new BatchFile()
             {
                 display_name = dialog.Filename,
@@ -436,7 +453,7 @@ public partial class MainForm : Form
             listFiles.SelectedIndex = -1;
             listFiles.SelectedItem = file;
 
-            _logger.Write(LogLevel.Info, -2, $"Create a new file '{file.display_name}'");
+            _logger.Write(LogLevel.Info, file.Id, $"Created a new file '{file.display_name}'");
             SetLogList();
         }
     }
@@ -452,19 +469,16 @@ public partial class MainForm : Form
 
     }
 
-    private void btnDeleteDB_Click(object sender, EventArgs e)
-    {
-        AppControllerBase.DeleteDatabase();
-    }
+    // Display names are unique (unique index on BatchFile.display_name).
+    private bool IsNameTaken(string name) =>
+        _batchFileList.Any(f => string.Equals(f.display_name, name.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    private void btnCreateDB_Click(object sender, EventArgs e)
-    {
-        AppControllerBase.CreateDatabase();
-
-    }
+    private static void ShowNameTaken(string name) =>
+        MessageBox.Show($"A batch file named '{name}' already exists. Choose another name.",
+            "Name already taken", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
     private void MainForm_FormClosed(object sender, FormClosedEventArgs e)
     {
-        _logger.Write(LogLevel.Info, -1, "App exited");
+        _logger.Write(LogLevel.Info, null, "App exited");
     }
 }

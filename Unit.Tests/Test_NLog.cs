@@ -1,140 +1,81 @@
-﻿using System.Data.Entity;
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Batch.File.Executor;
+using Batch.File.Executor.Models;
+using Batch.File.Executor.Service;
 using NLog;
-using Unit.Tests.Models;
-using Xunit.Abstractions;
 
 namespace Unit.Tests;
 
-public class TestLogger
+/// <summary>
+/// Writes through the app's real NLog configuration into a throw-away database
+/// in a temp folder, never into the user's own BatchExecutor.db.
+/// </summary>
+public class Test_NLog : IDisposable
 {
-    private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+    private readonly string _dataDirectory;
+    private readonly AppLogger _logger = new();
 
-    public void Write(LogLevel logLevel, int batchFileId, string message)
+    public Test_NLog()
     {
-        var logEventInfo = new LogEventInfo(logLevel, Logger.Name, message)
-        {
-            Properties =
-            {
-                ["BatchFileId"] = batchFileId,
-            }
-        };
-
-        Logger.Log(logEventInfo);
-    }
-}
-
-public static class LogLevelHelper
-{
-    private static readonly Random Random = new Random();
-    private static readonly LogLevel[] LogLevels =
-    [
-        LogLevel.Trace,
-        LogLevel.Debug,
-        LogLevel.Info,
-        LogLevel.Warn,
-        LogLevel.Error,
-        LogLevel.Fatal
-    ];
-
-    public static LogLevel GetRandomLogLevel()
-    {
-        var index = Random.Next(LogLevels.Length);
-        return LogLevels[index];
-    }
-}
-
-
-public class Test_NLog
-{
-    private readonly ITestOutputHelper _testOutputHelper;
-
-    public Test_NLog(ITestOutputHelper testOutputHelper)
-    {
-        _testOutputHelper = testOutputHelper;
+        _dataDirectory = Path.Combine(Path.GetTempPath(), "bfe-tests-" + Guid.NewGuid().ToString("N"));
+        AppPaths.UseDataDirectory(_dataDirectory);
+        BatchFileExecutorContext.EnsureDatabase();
+        AppLogger.Configure(NLog.LogLevel.Trace);
     }
 
-    private static readonly TestLogger _logger = new();
-    [Fact]
-    public void CreateASingleLog()
+    public void Dispose()
     {
-        var context = new BatchFileExecutorContext();
-        var batchFileId = context.BatchFiles.ToList().Count + 1;
-        var batchFile = new BatchFile
-        {
-            display_name = $"Batch file {batchFileId}",
-            created_at = DateTime.UtcNow,
-            text = "@echo off \n 'Hello world'"
-        };
-
-        context.BatchFiles.Add(batchFile);
-        context.SaveChanges();
-
-        var logLevel = LogLevelHelper.GetRandomLogLevel();
-
-        //_logger.Write(logLevel, 1, $"{logLevel.ToString().ToUpper()} Message for '{batchFileId}'");
-        _logger.Write(logLevel, batchFileId, $"{logLevel.ToString().ToUpper()} Message for '{batchFileId}'");
-        //NLog.LogManager.Shutdown();
+        LogManager.Shutdown();
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try { Directory.Delete(_dataDirectory, recursive: true); } catch (IOException) { }
     }
 
-
-    [Fact]
-    public void CreateALogTableEntry()
+    private static List<Log> ReadLogs()
     {
-        var context = new BatchFileExecutorContext();
-        var batchFileId = context.BatchFiles.ToList().Count + 1;
-        var batchFile = new BatchFile
-        {
-            display_name = $"Batch file {batchFileId}",
-            created_at = DateTime.UtcNow,
-            text = "@echo off \n 'Hello world'"
-        };
-
-        var logEntry1 = new Log()
-        {
-            Level = "INFO",
-            LogDate = DateTime.UtcNow,
-            Message = "This is info text"
-        };
-        batchFile.Logs.Add(logEntry1);
-
-        context.BatchFiles.Add(batchFile);
-        context.SaveChanges();
+        LogManager.Flush();
+        using var context = new BatchFileExecutorContext();
+        return context.Logs.OrderBy(l => l.Id).ToList();
     }
 
     [Fact]
-    public void GetBatchFileEntry()
+    public void AppLevelMessageIsStoredWithoutBatchFile()
     {
-        const int id = 1;
-        const int totalLogs = 5;
+        _logger.Write(NLog.LogLevel.Info, null, "App started");
 
-        var context = new BatchFileExecutorContext();
+        var log = Assert.Single(ReadLogs());
+        Assert.Null(log.BatchFileId);
+        Assert.Equal("INFO", log.Level);
+        Assert.Equal("App started", log.Message);
+    }
 
-        //var executionLog = new ExecutionLog()
-        //{
-        //    time_start = DateTime.UtcNow,
-        //    time_end = DateTime.UtcNow,
-        //    BatchFileId = id
-        //};
+    [Fact]
+    public void FileMessageIsLinkedToItsBatchFile()
+    {
+        int id;
+        using (var context = new BatchFileExecutorContext())
+        {
+            var file = new BatchFile { display_name = "Batch file 1", created_at = DateTime.UtcNow, text = "@echo off" };
+            context.BatchFiles.Add(file);
+            context.SaveChanges();
+            id = file.Id;
+        }
 
-        //context.ExecutionLogs.Add(executionLog);
-        //context.SaveChanges();
+        _logger.Write(NLog.LogLevel.Warn, id, "Execution started");
 
-        var entry = context.BatchFiles.AsNoTracking() // Only use this if you don’t need change tracking
-            .Include(e => e.Logs)
-            .SingleOrDefault(x => x.Id == id);
+        var log = Assert.Single(ReadLogs());
+        Assert.Equal(id, log.BatchFileId);
+        Assert.Equal("WARN", log.Level);
+        Assert.True((DateTime.UtcNow - log.LogDate).Duration() < TimeSpan.FromMinutes(1), "LogDate should be stored in UTC");
+    }
 
-        Assert.NotNull(entry);
-        context.Entry(entry)
-                    .Collection(b => b.Logs)
-                    .Load();
-        context.Entry(entry)
-            .Collection(b => b.ExecutionLogs)
-            .Load();
-        Assert.Equal(id, entry.Id);
-        Assert.NotNull(entry.Logs);
-        Assert.Equal(totalLogs, entry.Logs.Count);
-        _testOutputHelper.WriteLine(entry.Logs.ToString());
-        _testOutputHelper.WriteLine("Total number of logs: " + entry.Logs.Count.ToString());
+    [Fact]
+    public void LogFileIsWrittenToDataFolder()
+    {
+        _logger.Write(NLog.LogLevel.Info, null, "to file");
+        LogManager.Flush();
+
+        var files = Directory.GetFiles(AppPaths.LogDirectory, "AppLog.*.txt");
+        // NLog keeps the file open for writing, so read it with shared access.
+        using var stream = new FileStream(Assert.Single(files), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        Assert.Contains("to file", new StreamReader(stream).ReadToEnd());
     }
 }

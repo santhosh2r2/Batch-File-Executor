@@ -14,17 +14,11 @@
 
 	<ItemGroup>
 		<PackageReference Include="FontAwesome.Sharp" Version="6.6.0" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.8" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.8" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.8">
-			<PrivateAssets>all</PrivateAssets>
-			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-		</PackageReference>
 		<PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2739.15" />
-		<PackageReference Include="NLog" Version="5.3.3" />
-		<PackageReference Include="NLog.Database" Version="5.3.3" />
-		<PackageReference Include="NLog.Extensions.Logging" Version="5.3.12" />
-		<PackageReference Include="System.Data.SQLite" Version="1.0.118" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Batch.File.Executor.Core\Batch.File.Executor.Core.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -39,9 +33,6 @@
 	<ItemGroup>
 		<None Update="editor.html">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
-		<None Update="NLog.config">
-		  <CopyToOutputDirectory>Always</CopyToOutputDirectory>
 		</None>
 	</ItemGroup>
 

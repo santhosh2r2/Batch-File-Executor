@@ -42,8 +42,6 @@
             listFiles = new ListBox();
             labelSidebar = new Label();
             panelTitleBar = new Panel();
-            btnCreateDB = new Button();
-            btnDeleteDB = new Button();
             btnMinimize = new FontAwesome.Sharp.IconButton();
             btnClose = new FontAwesome.Sharp.IconButton();
             btnMaximize = new FontAwesome.Sharp.IconButton();
@@ -228,8 +226,6 @@
             // panelTitleBar
             // 
             panelTitleBar.BackColor = Color.White;
-            panelTitleBar.Controls.Add(btnCreateDB);
-            panelTitleBar.Controls.Add(btnDeleteDB);
             panelTitleBar.Controls.Add(btnMinimize);
             panelTitleBar.Controls.Add(btnClose);
             panelTitleBar.Controls.Add(btnMaximize);
@@ -242,28 +238,6 @@
             panelTitleBar.Size = new Size(1264, 50);
             panelTitleBar.TabIndex = 2;
             panelTitleBar.MouseDown += panelTitleBar_MouseDown;
-            // 
-            // btnCreateDB
-            // 
-            btnCreateDB.Location = new Point(266, 7);
-            btnCreateDB.Name = "btnCreateDB";
-            btnCreateDB.Size = new Size(152, 35);
-            btnCreateDB.TabIndex = 13;
-            btnCreateDB.Text = "Create Database";
-            btnCreateDB.UseVisualStyleBackColor = true;
-            btnCreateDB.Visible = false;
-            btnCreateDB.Click += btnCreateDB_Click;
-            // 
-            // btnDeleteDB
-            // 
-            btnDeleteDB.Location = new Point(424, 7);
-            btnDeleteDB.Name = "btnDeleteDB";
-            btnDeleteDB.Size = new Size(152, 35);
-            btnDeleteDB.TabIndex = 12;
-            btnDeleteDB.Text = "Delete Database";
-            btnDeleteDB.UseVisualStyleBackColor = true;
-            btnDeleteDB.Visible = false;
-            btnDeleteDB.Click += btnDeleteDB_Click;
             // 
             // btnMinimize
             // 
@@ -395,8 +369,6 @@
         private FontAwesome.Sharp.IconButton btnClose;
         private FontAwesome.Sharp.IconButton btnMinimize;
         private ListBox listFiles;
-        private Button btnDeleteDB;
-        private Button btnCreateDB;
         private ListBox listLogs;
     }
 }

@@ -9,6 +9,8 @@ public partial class DialogUpload : Form
     public string Filename = "";
     public string FileContent = "";
     public string[] Filenames = [];
+    /// <summary>Folder of the selected file(s); stored as BatchFile.imported_from.</summary>
+    public string? SourceDirectory;
 
     private int borderRadius = 10;
     private int borderSize = 2;
@@ -152,6 +154,7 @@ public partial class DialogUpload : Form
             if (openDialog.FileNames.Length > 1)
             {
                 Filenames = openDialog.FileNames;
+                SourceDirectory = Path.GetDirectoryName(openDialog.FileNames[0]);
 
                 txtFilename.Text = $"Selected '{Filenames.Length}' files";
                 txtContent.Text = string.Join(Environment.NewLine, Filenames.Select(Path.GetFileNameWithoutExtension).ToList());
@@ -161,6 +164,7 @@ public partial class DialogUpload : Form
                 txtFilename.Text = Path.GetFileNameWithoutExtension(openDialog.FileName);
                 txtContent.Text = System.IO.File.ReadAllText(openDialog.FileName, Encoding.UTF8);
                 Filenames = [];
+                SourceDirectory = Path.GetDirectoryName(openDialog.FileName);
             }
         }
         CheckIfSavingIsPossible();

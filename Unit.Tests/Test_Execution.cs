@@ -30,7 +30,6 @@ public class Test_Execution(ITestOutputHelper testOutputHelper)
         // remove the temp file
         File.Delete(filename);
         File.Delete(batFilename);
-        Process.Start("explorer.exe", Path.GetTempPath());
     }
 
     [Fact]
@@ -103,7 +102,7 @@ public class Test_Execution(ITestOutputHelper testOutputHelper)
 
     }
 
-    [Fact]
+    [Fact(Skip = "Interactive: opens a window or a UAC prompt")]
     public void ExecuteBatchFile_WithAdminPrivileges()
     {
         const string cmd = """
@@ -115,7 +114,7 @@ public class Test_Execution(ITestOutputHelper testOutputHelper)
         ExecuteBatchFile(adminCmd + cmd, true);
     }
 
-    [Fact]
+    [Fact(Skip = "Interactive: opens a window or a UAC prompt")]
     public void ExecuteBatchFile_WithPause()
     {
         const string cmd = """
@@ -126,7 +125,7 @@ public class Test_Execution(ITestOutputHelper testOutputHelper)
         ExecuteBatchFile(cmd, true);
     }
 
-    [Fact]
+    [Fact(Skip = "Interactive: opens a console window for 5 seconds")]
     public void ExecuteBatchFile_With5SecondsDelay()
     {
         const string cmd = """

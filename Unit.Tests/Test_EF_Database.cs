@@ -1,128 +1,164 @@
-﻿using Microsoft.EntityFrameworkCore;
-using System;
-using Unit.Tests.Models;
+﻿using Batch.File.Executor.Models;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Xunit.Abstractions;
 
 namespace Unit.Tests;
 
+/// <summary>
+/// Runs against a real SQLite engine in memory, so foreign keys, cascades and
+/// unique indexes behave as they do in the app (the EF InMemory provider ignores them).
+/// A new database is created for each test.
+/// </summary>
 public class Test_EF_Database : IDisposable
 {
     private readonly ITestOutputHelper _testOutputHelper;
+    private readonly SqliteConnection _connection;
+    private readonly BatchFileExecutorContext _context;
 
-    private static DbContextOptions<BatchFileExecutorContext> GetInMemoryDatabaseOptions()
-    {
-        return new DbContextOptionsBuilder<BatchFileExecutorContext>()
-            .UseInMemoryDatabase(databaseName: "InMemoryDb")
-            .Options;
-    }
-
-    private static BatchFileExecutorContext _context;
-
-
-    /// <summary>
-    /// Constructor will be executed for each unit test
-    /// </summary>
     public Test_EF_Database(ITestOutputHelper testOutputHelper)
     {
         _testOutputHelper = testOutputHelper;
-        _context = new BatchFileExecutorContext(GetInMemoryDatabaseOptions());
+        _connection = new SqliteConnection("Data Source=:memory:");
+        _connection.Open();
+        _context = NewContext();
         _context.Database.EnsureCreated();
     }
-    /// <summary>
-    /// Dispose will be executed after every unit test
-    /// </summary>
+
+    private BatchFileExecutorContext NewContext() =>
+        new(new DbContextOptionsBuilder<BatchFileExecutorContext>().UseSqlite(_connection).Options);
+
     public void Dispose()
     {
-        _context.Database.EnsureDeleted();
+        _context.Dispose();
+        _connection.Dispose();
+    }
+
+    private BatchFile AddFile(string name = "Batch file 1")
+    {
+        var file = new BatchFile { display_name = name, created_at = DateTime.UtcNow, text = "@echo off\necho Hello" };
+        _context.BatchFiles.Add(file);
+        _context.SaveChanges();
+        return file;
     }
 
     [Fact]
     public void CreateAnEntryInTableBatchFile()
     {
-        BatchFile? dummy = null;
-        // Arrange & Act 
+        AddFile();
 
-        var batchFile = new BatchFile
-        {
-            display_name = $"Batch file {_context.BatchFiles.ToList().Count + 1}",
-            created_at = DateTime.UtcNow,
-            text = "@echo off \n 'Hello world'"
-        };
+        var stored = _context.BatchFiles.Single();
+        Assert.Equal("Batch file 1", stored.display_name);
+        Assert.False(stored.run_as_admin);
+        Assert.False(stored.add_pause_at_end);
+        Assert.Null(stored.imported_from);
+    }
 
-        _context.BatchFiles.Add(batchFile);
+    [Fact]
+    public void FileSettingsAreStored()
+    {
+        var file = AddFile();
+        file.run_as_admin = true;
+        file.add_pause_at_end = true;
+        file.imported_from = @"C:\Home";
         _context.SaveChanges();
 
-
-        dummy = _context.BatchFiles.FirstOrDefault();
-
-        //Assert
-        Assert.NotNull(dummy);
-        Assert.Equal("Batch file 1", dummy.display_name);
-
+        using var other = NewContext();
+        var stored = other.BatchFiles.Single();
+        Assert.True(stored.run_as_admin);
+        Assert.True(stored.add_pause_at_end);
+        Assert.Equal(@"C:\Home", stored.imported_from);
     }
 
     [Fact]
     public void CreateAnEntryInTableExecutionLog()
     {
-        //Arrange 
-        ExecutionLog? dummy = null;
+        var file = AddFile();
         var startTime = DateTime.UtcNow.AddDays(-2);
 
-        var executionLog = new ExecutionLog()
+        _context.ExecutionLogs.Add(new ExecutionLog
         {
             time_start = startTime,
             time_end = DateTime.UtcNow,
-            BatchFileId = 1
-        };
-
-        _context.ExecutionLogs.Add(executionLog);
+            exit_code = 0,
+            BatchFileId = file.Id
+        });
         _context.SaveChanges();
 
-        //Act
-        dummy = _context.ExecutionLogs.FirstOrDefault();
-
-        //Assert
-        Assert.NotNull(dummy);
-        _testOutputHelper.WriteLine(dummy.ToString());
-        Assert.Equal(startTime, dummy.time_start);
+        var stored = _context.ExecutionLogs.Single();
+        _testOutputHelper.WriteLine(stored.ToString());
+        Assert.Equal(startTime, stored.time_start);
+        Assert.Equal(0, stored.exit_code);
     }
 
     [Fact]
     public void AddExecutionLogsToBatchFile()
     {
-        // Arrange
-        var batchFile1 = new BatchFile()
-        {
-            display_name = "BatchFile 1",
-            created_at = DateTime.UtcNow,
-            text = "@echo off\necho 'Hello world! - BatchFile 1'",
-        };
-
-        _context.BatchFiles.AddRange(batchFile1);
+        var file = AddFile();
+        file.ExecutionLogs.Add(new ExecutionLog { time_start = DateTime.UtcNow.AddDays(-2), time_end = DateTime.UtcNow.AddDays(-1) });
+        file.ExecutionLogs.Add(new ExecutionLog { time_start = DateTime.UtcNow.AddDays(-1), time_end = DateTime.UtcNow });
         _context.SaveChanges();
 
-        var executionLog1 = new ExecutionLog()
-        {
-            time_start = DateTime.UtcNow.AddDays(-2),
-            time_end = DateTime.UtcNow.AddDays(-1),
-        };
-        var executionLog2 = new ExecutionLog()
-        {
-            time_start = DateTime.UtcNow.AddDays(-1),
-            time_end = DateTime.UtcNow,
-        };
-        batchFile1.ExecutionLogs.Add(executionLog1);
-        batchFile1.ExecutionLogs.Add(executionLog2);
-        _context.SaveChanges();
-
-        // Act
-        BatchFile dummy = null;
-
-        dummy = _context.BatchFiles.Single(x => x.Id == 1);
-
-        // Assert
-        Assert.NotNull(dummy);
-        Assert.Equal(2, dummy.ExecutionLogs.Count);
+        using var other = NewContext();
+        var stored = other.BatchFiles.Include(b => b.ExecutionLogs).Single(x => x.Id == file.Id);
+        Assert.Equal(2, stored.ExecutionLogs.Count);
     }
 
+    [Fact]
+    public void ExecutionLogWithoutExistingFileIsRejected()
+    {
+        _context.ExecutionLogs.Add(new ExecutionLog { time_start = DateTime.UtcNow, time_end = DateTime.UtcNow, BatchFileId = 999 });
+
+        Assert.Throws<DbUpdateException>(() => _context.SaveChanges());
+    }
+
+    [Fact]
+    public void AppLevelLogHasNoBatchFile()
+    {
+        _context.Logs.Add(new Log { LogDate = DateTime.UtcNow, Level = "INFO", Message = "App started" });
+        _context.SaveChanges();
+
+        Assert.Null(_context.Logs.Single().BatchFileId);
+    }
+
+    [Fact]
+    public void DeletingFileKeepsLogsAndRemovesExecutions()
+    {
+        var file = AddFile();
+        file.Logs.Add(new Log { LogDate = DateTime.UtcNow, Level = "INFO", Message = "Execution started" });
+        file.ExecutionLogs.Add(new ExecutionLog { time_start = DateTime.UtcNow, time_end = DateTime.UtcNow });
+        _context.SaveChanges();
+
+        // Delete from a fresh context that has not loaded the children,
+        // so the database's ON DELETE rules do the work, as in the app.
+        using (var other = NewContext())
+        {
+            other.BatchFiles.Remove(other.BatchFiles.Single());
+            other.SaveChanges();
+        }
+
+        using var check = NewContext();
+        Assert.Empty(check.BatchFiles);
+        Assert.Empty(check.ExecutionLogs);
+        var log = Assert.Single(check.Logs);
+        Assert.Null(log.BatchFileId);
+        Assert.Equal("Execution started", log.Message);
+    }
+
+    [Fact]
+    public void DisplayNameMustBeUnique()
+    {
+        AddFile("Same name");
+
+        Assert.Throws<DbUpdateException>(() => AddFile("Same name"));
+    }
+
+    [Fact]
+    public void LogItemShowsUtcLogDateInLocalTime()
+    {
+        var utc = new DateTime(2024, 8, 17, 20, 25, 0, DateTimeKind.Utc);
+        var item = new LogItem(new Log { LogDate = DateTime.SpecifyKind(utc, DateTimeKind.Unspecified), Level = "INFO", Message = "m" });
+
+        Assert.StartsWith(utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), item.FullMessage);
+    }
 }

@@ -56,8 +56,7 @@ public partial class MainView : UserControl
         await webView21.EnsureCoreWebView2Async(null);
 
         // Get the path of the HTML file containing the Monaco Editor
-        var currentDirectory = Directory.GetCurrentDirectory();
-        var editorHtmlPath = Path.Combine(currentDirectory, "editor.html");
+        var editorHtmlPath = Path.Combine(AppPaths.AppDirectory, "editor.html");
 
         // Load the editor.html file into the WebView2
         webView21.Source = new Uri(editorHtmlPath);

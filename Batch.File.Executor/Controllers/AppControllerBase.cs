@@ -60,24 +60,4 @@ public abstract class AppControllerBase : ICrudOps
     {
         BatchFileExecutorContext.Dispose();
     }
-
-
-    /// <summary>
-    /// WARNING: This deletes the entire database along with the data.
-    /// </summary>
-    public static void DeleteDatabase()
-    {
-        var context = new BatchFileExecutorContext();
-        context.Database.EnsureDeleted();
-    }
-    /// <summary>
-    /// Create the tables only if it does not exist.
-    /// If tables already exists, then this function does not have influence.
-    /// </summary>
-    public static void CreateDatabase()
-    {
-        var context = new BatchFileExecutorContext();
-        context.Database.EnsureCreated();
-    }
-
 }
